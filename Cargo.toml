@@ -1,10 +1,10 @@
 [package]
-name = "my-plugin"
-description = "A Questkeep store plugin"
+name = "prism"
+description = "Lists your Prism Launcher (Minecraft) instances, one game per instance, with their icons and playtime, and opens Prism Launcher from the Open launcher menu."
 version = "0.1.0"
 edition = "2024"
 license = "MIT"
-repository = "https://github.com/OWNER/my-plugin"
+repository = "https://github.com/questkeep/plugin-prism"
 publish = false
 
 [lib]

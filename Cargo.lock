@@ -223,15 +223,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
 
 [[package]]
-name = "my-plugin"
-version = "0.1.0"
-dependencies = [
- "questkeep-plugin-sdk",
- "serde",
- "serde_json",
-]
-
-[[package]]
 name = "num-traits"
 version = "0.2.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -254,6 +245,15 @@ checksum = "2bfe0f4c752e450fc2faf62654f1c134747922825d5b04ca717b8874f41a40c0"
 dependencies = [
  "proc-macro2",
  "syn 3.0.10",
+]
+
+[[package]]
+name = "prism"
+version = "0.1.0"
+dependencies = [
+ "questkeep-plugin-sdk",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
