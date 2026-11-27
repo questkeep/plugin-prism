@@ -28,7 +28,7 @@ Never invoke `python` in scripts: on stock Windows it is a Microsoft Store stub 
   install, Flatpak); pure logic over the paths the SDK gives, tested natively against temp folders.
 - `tests/compat.rs` with `tests/fixtures/PrismLauncher`: what the former built-in store reported for
   these folders; the plugin must report exactly that (see Conventions).
-- `plugin.json`: manifest and permissions (`filesystem: "read"`, `registry: "read"`, no web access).
+- `plugin.json`: manifest and permissions (`filesystem: "read"`, `registry: "read"`, no web access; `launcher.processNames: ["prismlauncher.exe"]` for the Ctrl+N of "New Minecraft instance").
   `scripts/manifest.mjs` checks it with the plugin host's rules. `icon.svg`: the plugin's icon
   (Settings > Plugins and the registry listing); `store-icon.svg`: the one-colour (`currentColor`)
   version compiled in as `icon_svg()`. Both derive from the Prism Launcher logo (CC BY-SA 4.0, see

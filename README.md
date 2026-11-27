@@ -69,12 +69,13 @@ not synced; once the program is found, everything works.
 - **Open launcher:** the title bar's **Open launcher** menu (the rocket button) starts Prism
   Launcher. Questkeep does not close Prism after playing.
 
-### Not available in the plugin
+### New Minecraft instance
 
-The built-in store offered **New Minecraft instance** in the menu of the "Add game" button: it
-started Prism and pressed Prism's Add Instance shortcut for you. Plugins cannot start programs from
-that menu or press keys, so this option is gone. Open Prism from the **Open launcher** menu and
-press **Ctrl+N** (or click Add Instance); the new instance appears in Questkeep with the next sync.
+The menu of the "Add game" button has **New Minecraft instance**: it opens Prism Launcher and, on
+Windows, opens Prism's Add Instance dialog for you (Questkeep presses Ctrl+N once Prism's window is
+in front, never in another program). Elsewhere press **Ctrl+N** (**Cmd+N** on a Mac) yourself. Questkeep watches for the
+new instance for a few minutes and adds it by itself. For the key press the plugin declares
+`prismlauncher.exe` as its launcher program, which the install dialog shows.
 
 ## How it works
 
@@ -113,10 +114,10 @@ building). Press Reload after every rebuild.
 
 ### Developing against a local Questkeep checkout
 
-`Cargo.toml` depends on the SDK at a release tag:
+`Cargo.toml` depends on the SDK at a pinned commit (the v0.8.0 tag once Questkeep 0.8.0 is out):
 
 ```toml
-questkeep-plugin-sdk = { git = "https://github.com/questkeep/questkeep", tag = "v0.7.0" }
+questkeep-plugin-sdk = { git = "https://github.com/questkeep/questkeep", rev = "85a3e44201ed61a2339d2448f5fd47e3a13bc537" }
 ```
 
 To use your own checkout instead, add (to `Cargo.toml`, or a `.cargo/config.toml` that stays

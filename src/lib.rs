@@ -11,9 +11,10 @@
 //! `plugin.json`). Paths it reports are paths below `/host`, which Questkeep translates to the
 //! real paths on this PC.
 //!
-//! Not ported: the built-in store's "New Minecraft instance" add-game option. It started Prism
-//! and pressed Prism's Add Instance shortcut (Ctrl+N); a plugin can neither start programs from
-//! an add-game option nor press keys. "Open launcher" starts Prism instead.
+//! "New Minecraft instance" in the Add game menu opens Prism's window (the launcher with
+//! `--show-window`) and Questkeep presses Prism's Add Instance shortcut (Ctrl+N) once that window is
+//! in front, like the built-in store did (Windows; `prismlauncher.exe` is declared in
+//! `permissions.launcher.processNames` for it).
 #![cfg_attr(test, allow(clippy::unwrap_used))]
 
 pub mod detect;
@@ -21,7 +22,7 @@ pub mod prism;
 
 use std::cell::RefCell;
 
-use questkeep_plugin_sdk::model::{ImportedGame, PlayAction};
+use questkeep_plugin_sdk::model::{AddGameOption, ImportedGame, LauncherKeys, PlayAction};
 use questkeep_plugin_sdk::{
     HOST_ROOT, ImageCandidate, Platform, Provider, ProviderError, export_provider, host_path,
     known_folder, log, platform, registry,
@@ -33,6 +34,8 @@ use prism::{Prism, PrismPaths, ScanError};
 /// never changes. It is also the plugin's id (`plugin.json`).
 pub const ID: &str = "prism";
 const NAME: &str = "Prism Launcher";
+/// The id of the "New Minecraft instance" add-game option (the built-in store's id).
+const NEW_INSTANCE: &str = "new-instance";
 /// The store's logo: a monochrome SVG drawn with `currentColor` (see THIRD_PARTY_NOTICES.md).
 const ICON: &str = include_str!("../store-icon.svg");
 
@@ -111,6 +114,18 @@ impl Provider for PrismStore {
         self.prism().launcher()
     }
 
+    /// "New Minecraft instance": Questkeep opens Prism's window (the launcher above with
+    /// `--show-window`), presses Mod+N (Add Instance: Ctrl+N, Cmd+N on a Mac) once Prism's main
+    /// window ("Prism Launcher <version>") is in front, then imports the instance the user creates.
+    fn add_game_options(&self) -> Vec<AddGameOption> {
+        vec![
+            AddGameOption::new(NEW_INSTANCE, "New Minecraft instance").opening_launcher_with_keys(
+                "--show-window",
+                LauncherKeys::new("prismlauncher.exe", "Prism Launcher").press("Mod+N"),
+            ),
+        ]
+    }
+
     fn scan_installed(&self) -> Result<Vec<ImportedGame>, ProviderError> {
         let prism = self.prism();
         let instances = prism.instances().map_err(|err| match err {
@@ -152,7 +167,24 @@ mod tests {
         assert!(store.icon_svg().starts_with("<svg"));
         assert!(store.icon_svg().contains("currentColor"));
         assert!(!store.has_account());
-        assert!(store.add_game_options().is_empty());
+        let options = store.add_game_options();
+        assert_eq!(options.len(), 1);
+        assert_eq!(options[0].id, "new-instance", "the built-in store's id");
+        let questkeep_plugin_sdk::model::AddGameTarget::Launcher { args, keys } = &options[0].opens
+        else {
+            panic!("opens the launcher");
+        };
+        assert_eq!(args, "--show-window");
+        let keys = keys.as_ref().unwrap();
+        assert_eq!(keys.process, "prismlauncher.exe", "declared in plugin.json");
+        use questkeep_plugin_sdk::model::KeyPlatform;
+        for platform in [KeyPlatform::Windows, KeyPlatform::Linux, KeyPlatform::MacOs] {
+            assert_eq!(
+                keys.parsed(platform).unwrap().len(),
+                1,
+                "valid on {platform:?}"
+            );
+        }
         assert!(store.launcher_process().is_none());
     }
 
