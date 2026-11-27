@@ -20,13 +20,20 @@ Never invoke `python` in scripts: on stock Windows it is a Microsoft Store stub 
 
 ## Layout
 
-- `plugin.json`: the manifest. `scripts/manifest.mjs` checks it with the plugin host's rules (the
-  rule list and the Questkeep source files they come from are at its top); `pack` and `npm test` run
-  that check. `icon.svg`: the plugin's icon (Settings > Plugins and the registry listing).
-- `src/lib.rs`: the `Provider` (id, name, scans, metadata). `src/games.rs`: parsing and path rules,
-  no SDK types, unit-tested natively. `games.json`: the sample catalogue, compiled in.
-  `store-icon.svg`: the one-colour (`currentColor`) icon compiled in as `icon_svg()`.
-  `Cargo.toml`: the SDK is a git dependency pinned to a Questkeep release tag (how to bump it, and
+- `src/lib.rs`: the `Provider` (finding Prism through the SDK: `known_folder`, the "Apps" list;
+  the scan, icons, `launcher()`).
+- `src/prism.rs`: reading `prismlauncher.cfg` (`InstanceDir`, `IconsDir`) and the instances'
+  `instance.cfg`, the play action, icon files; no SDK calls, tested natively.
+- `src/detect.rs`: where Prism is on Windows, Linux and macOS (program, data folder, portable
+  install, Flatpak); pure logic over the paths the SDK gives, tested natively against temp folders.
+- `tests/compat.rs` with `tests/fixtures/PrismLauncher`: what the former built-in store reported for
+  these folders; the plugin must report exactly that (see Conventions).
+- `plugin.json`: manifest and permissions (`filesystem: "read"`, `registry: "read"`, no web access).
+  `scripts/manifest.mjs` checks it with the plugin host's rules. `icon.svg`: the plugin's icon
+  (Settings > Plugins and the registry listing); `store-icon.svg`: the one-colour (`currentColor`)
+  version compiled in as `icon_svg()`. Both derive from the Prism Launcher logo (CC BY-SA 4.0, see
+  `THIRD_PARTY_NOTICES.md`).
+- `Cargo.toml`: the SDK is a git dependency pinned to a Questkeep release tag (how to bump it, and
   how to build against a local Questkeep checkout, is explained there).
 - `registry/meta.json` and `registry/min-app`: the registry listing and the lowest Questkeep
   version that runs the plugin. `scripts/`: `pack.mjs`, `manifest.mjs`, `zip.mjs`, `release/`
@@ -34,13 +41,22 @@ Never invoke `python` in scripts: on stock Windows it is a Microsoft Store stub 
 
 ## Conventions
 
+- **Compatibility with the built-in store.** Questkeep had Prism as a built-in store with the store
+  id `prism`; this plugin replaces it. Users' games are stored under that id and the instance
+  folder name (`source_game_id`). Never change the store id, the game ids, the names, how playtime
+  and last-played are read, or the play action (`--launch <folder name>`, quoted like the built-in
+  store, tracked by the Java process): a change turns existing games into new ones and loses their
+  playtime, combines and launch profiles. `tests/compat.rs` guards this.
+- Paths reported to Questkeep are paths below `/host` (`/host/c/Users/...`), never with a `..` part
+  (it is not translated). Paths read from Prism's settings go through `host_path`.
+- **Toolchain pins:** `mise.toml` pins exact versions; `.github/workflows/update-toolchain.yml` (calls
+  `questkeep/workflows`) lists every pinned tool in its `tools` input with a version label. **When you
+  add or remove a tool in `mise.toml`, update that list in the same change.**
+- No `unwrap()`/`expect()` outside tests.
 - Conventional Commits. Every user-visible change adds a changeset; docs/CI-only changes do not.
-- The plugin `id` never changes (it is the plugin's identity). Raise `registry/min-app` when you use
-  something only newer Questkeep versions have: `permissions.folders`, `filesystem`, `registry`,
-  `launcher` and `login` need 0.7.0 (older apps ignore them).
-- Declare the minimum permissions. A store that reads everything (`filesystem`, `registry`) is
-  reviewed hardest on its web hosts (`permissions.http`, `login.domains`): no wildcards, only the
-  store's own hosts. Tokens go to the SDK's `secrets` module, never to `/data`. See
-  [PLUGINS.md](https://github.com/questkeep/questkeep/blob/main/docs/PLUGINS.md) and the wiki's [Plugin Manifest Reference](https://github.com/questkeep/questkeep/wiki/Plugin-Manifest-Reference).
-- Never commit `dist/`.
-- Never commit `provider.wasm` or `target/`: they are build output.
+- The plugin `id` never changes. The plugin needs Questkeep 0.7.0 (`registry/min-app`) for
+  `filesystem` and `registry`.
+- Declare the minimum permissions: no web hosts. See
+  [PLUGINS.md](https://github.com/questkeep/questkeep/blob/main/docs/PLUGINS.md) and the wiki's
+  [Plugin Manifest Reference](https://github.com/questkeep/questkeep/wiki/Plugin-Manifest-Reference).
+- Never commit `provider.wasm`, `dist/` or `target/`: they are build output.

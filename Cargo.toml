@@ -1,6 +1,6 @@
 [package]
 name = "prism"
-description = "Lists your Prism Launcher (Minecraft) instances, one game per instance, with their icons and playtime, and opens Prism Launcher from the Open launcher menu."
+description = "Questkeep store plugin: lists the Prism Launcher (Minecraft) instances, one game per instance"
 version = "0.1.0"
 edition = "2024"
 license = "MIT"
@@ -18,7 +18,8 @@ crate-type = ["cdylib", "rlib"]
 # newer SDK, change the tag to the Questkeep release you target, run `cargo update -p
 # questkeep-plugin-sdk` and raise `registry/min-app` to that Questkeep version when you use
 # something new in it.
-questkeep-plugin-sdk = { git = "https://github.com/questkeep/questkeep", tag = "v0.6.0" }
+questkeep-plugin-sdk = { git = "https://github.com/questkeep/questkeep", tag = "v0.7.0" }
+chrono = { version = "0.4", default-features = false, features = ["std"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 

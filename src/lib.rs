@@ -1,82 +1,89 @@
-//! A Questkeep store plugin: the template's sample store. It lists the few games of `games.json`
-//! (compiled in) and shows what a store does with a folder the user chooses.
+//! Questkeep store plugin for Prism Launcher (<https://prismlauncher.org>): every Minecraft
+//! instance is a game.
 //!
-//! * Parsing and path rules live in [`games`], free of SDK types and tested natively.
-//! * This file is the thin [`Provider`] on top: it asks the sandbox which files exist and turns the
-//!   catalogue into [`ImportedGame`]s.
+//! This is Questkeep's former built-in Prism store as a plugin. It keeps the store id `prism` and
+//! reports the same game ids (the instance folder names), names, playtime and play actions, so
+//! games imported by the built-in store stay the same games.
 //!
-//! # The folder the user chooses
+//! The reading of Prism's files lives in [`prism`] and the search for Prism in [`detect`] (both
+//! unit-tested natively); this file is the `Provider` that wires them to what the SDK offers. The
+//! plugin finds Prism by itself (`permissions.filesystem` and `permissions.registry` in
+//! `plugin.json`). Paths it reports are paths below `/host`, which Questkeep translates to the
+//! real paths on this PC.
 //!
-//! `plugin.json` declares one folder under `permissions.folders` (key `games`, mounted at
-//! `/games`). Questkeep mounts the folder the user picked in Settings > Plugins (or the default)
-//! read-only at that path, and only when it exists. Paths this plugin reports start with the
-//! mount path (`/games/Sample Adventure/adventure.exe`); Questkeep translates them to the real
-//! paths on the PC. Never build a path with a `..` part: it is not translated.
-//!
-//! To make the store work **without** a folder, delete the `folders` entry from `plugin.json`,
-//! `GAMES_MOUNT`, `installed_path` and the `scan_installed` loop that uses them, and report games
-//! from `games.json` alone (or from the web: declare hosts in `permissions.http` and use
-//! `questkeep_plugin_sdk::http`).
-//!
-//! # Not implemented on purpose: `launcher()`
-//!
-//! A store can also offer its own launcher program (`Provider::launcher`), which Questkeep lists in
-//! the title bar's "Open launcher" menu. Return `Some(PlayAction::file("/mount/Launcher.exe"))` from
-//! a mount that holds the program (the BSManager plugin is a complete example); this sample has no
-//! launcher, so it keeps the default of `None`.
+//! Not ported: the built-in store's "New Minecraft instance" add-game option. It started Prism
+//! and pressed Prism's Add Instance shortcut (Ctrl+N); a plugin can neither start programs from
+//! an add-game option nor press keys. "Open launcher" starts Prism instead.
 #![cfg_attr(test, allow(clippy::unwrap_used))]
 
-pub mod games;
+pub mod detect;
+pub mod prism;
 
-use std::path::Path;
+use std::cell::RefCell;
 
-use questkeep_plugin_sdk::model::{GameMetadata, ImportedGame, PlayAction};
-use questkeep_plugin_sdk::{Provider, ProviderError, export_provider, log};
+use questkeep_plugin_sdk::model::{ImportedGame, PlayAction};
+use questkeep_plugin_sdk::{
+    HOST_ROOT, ImageCandidate, Platform, Provider, ProviderError, export_provider, host_path,
+    known_folder, log, platform, registry,
+};
 
-use games::{CatalogEntry, mount_path, parent_dir, parse_catalog};
+use prism::{Prism, PrismPaths, ScanError};
 
-/// The provider's id. It must be the plugin's id (`plugin.json`) or start with it and a dash.
-/// `npm run init` sets it.
-const ID: &str = "prism";
-/// The store's name in Questkeep. `npm run init` sets it.
+/// The store id of the built-in store this plugin replaces: games are stored with it, so it
+/// never changes. It is also the plugin's id (`plugin.json`).
+pub const ID: &str = "prism";
 const NAME: &str = "Prism Launcher";
-/// `plugin.json` mounts the user's games folder here (`permissions.folders[0].as`).
-const GAMES_MOUNT: &str = "/games";
-/// The store's icon in Questkeep: one colour (`currentColor`), so it follows the theme.
+/// The store's logo: a monochrome SVG drawn with `currentColor` (see THIRD_PARTY_NOTICES.md).
 const ICON: &str = include_str!("../store-icon.svg");
-/// The games this store knows. Replace it with what your store reads from files or the web.
-const CATALOG: &str = include_str!("../games.json");
 
-/// The catalogue. A failure here is a bug of the plugin, not of the user's setup.
-fn catalog() -> Result<Vec<CatalogEntry>, ProviderError> {
-    parse_catalog(CATALOG).map_err(ProviderError::Parse)
-}
-
-/// The mount path of the game's executable, when the file is really there (one `is_file` check:
-/// cheap, and it tells installed from merely owned).
-fn installed_path(entry: &CatalogEntry) -> Option<String> {
-    let path = mount_path(GAMES_MOUNT, &entry.exe)?;
-    Path::new(&path).is_file().then_some(path)
-}
-
-/// What Questkeep gets for a game. `exe` is the mount path when the game is installed.
-fn to_game(entry: &CatalogEntry, exe: Option<String>) -> ImportedGame {
-    let mut game = ImportedGame::installed(&entry.id, &entry.name);
-    game.installed = exe.is_some();
-    if let Some(exe) = exe {
-        game.install_dir = parent_dir(&exe).map(str::to_string);
-        game.play_action = Some(PlayAction {
-            working_dir: game.install_dir.clone(),
-            ..PlayAction::file(exe)
-        });
+/// Looks for Prism in the usual places for this platform.
+fn find() -> Prism {
+    let windows = platform() == Platform::Windows;
+    let paths = if windows {
+        let install_dir = match registry::uninstall_entries() {
+            Ok(entries) => detect::install_location(&entries).and_then(|d| host_path(&d)),
+            Err(err) => {
+                log::warn(format!("could not read the Apps list: {err}"));
+                None
+            }
+        };
+        detect::windows(
+            install_dir.as_deref(),
+            known_folder("local-app-data").as_deref(),
+            known_folder("app-data").as_deref(),
+        )
+    } else {
+        detect::unix(
+            HOST_ROOT,
+            known_folder("home").as_deref(),
+            known_folder("data").as_deref(),
+            platform() == Platform::MacOs,
+        )
+    };
+    Prism {
+        paths,
+        windows,
+        visible: host_path,
     }
-    game
 }
 
 #[derive(Default)]
-struct MyStore;
+struct PrismStore {
+    /// Prism, found once: `configure`, which Questkeep calls before every scan, looks again.
+    found: RefCell<Option<Prism>>,
+}
 
-impl Provider for MyStore {
+impl PrismStore {
+    fn prism(&self) -> Prism {
+        self.found.borrow_mut().get_or_insert_with(find).clone()
+    }
+
+    fn paths(&self) -> PrismPaths {
+        self.prism().paths
+    }
+}
+
+impl Provider for PrismStore {
     fn id(&self) -> String {
         ID.into()
     }
@@ -89,95 +96,79 @@ impl Provider for MyStore {
         ICON.into()
     }
 
-    /// There is no store client to look for: the games come from a file and a folder.
-    fn is_installed(&self) -> bool {
-        true
+    /// Looks for Prism again (it may have been installed or moved since the last sync).
+    fn configure(&self, _config: &serde_json::Value) {
+        *self.found.borrow_mut() = None;
     }
 
-    /// The games found on this PC: those whose executable is in the user's games folder.
+    fn can_scan(&self) -> bool {
+        self.paths().data_dir.is_some()
+    }
+
+    /// Starts Prism itself (with the Flatpak prefix, if any), when the program was found. Like the
+    /// built-in store, the store counts as installed only then (the trait's default).
+    fn launcher(&self) -> Option<PlayAction> {
+        self.prism().launcher()
+    }
+
     fn scan_installed(&self) -> Result<Vec<ImportedGame>, ProviderError> {
-        let mut games = Vec::new();
-        for entry in catalog()? {
-            if let Some(exe) = installed_path(&entry) {
-                games.push(to_game(&entry, Some(exe)));
-            }
-        }
-        log::info(format!("found {} installed games", games.len()));
+        let prism = self.prism();
+        let instances = prism.instances().map_err(|err| match err {
+            ScanError::NotFound => ProviderError::NotFound("Prism Launcher was not found".into()),
+            ScanError::Unreachable(setting) => ProviderError::NotFound(format!(
+                "Prism Launcher keeps its instances in {setting}, which Questkeep cannot read \
+                 (only folders on this PC's drives are readable)."
+            )),
+            ScanError::Io(root, err) => ProviderError::NotFound(format!(
+                "Could not read the Prism Launcher instances in {root}: {err}"
+            )),
+        })?;
+        let games: Vec<ImportedGame> = instances.iter().map(|i| prism.to_game(i)).collect();
+        log::info(format!("found {} Prism Launcher instances", games.len()));
         Ok(games)
     }
 
-    fn can_scan_owned(&self) -> bool {
-        true
-    }
-
-    /// Every game of the catalogue, installed or not.
-    fn scan_owned(&self, _config: &serde_json::Value) -> Result<Vec<ImportedGame>, ProviderError> {
-        Ok(catalog()?
-            .iter()
-            .map(|entry| to_game(entry, installed_path(entry)))
-            .collect())
-    }
-
-    fn metadata(&self, source_game_id: &str) -> Result<Option<GameMetadata>, ProviderError> {
-        Ok(catalog()?
+    /// The instance's own icon (paths below `/host`, which Questkeep reads for the icon).
+    fn icon_candidates(&self, source_game_id: &str) -> Vec<ImageCandidate> {
+        self.prism()
+            .icon_files(source_game_id)
             .into_iter()
-            .find(|entry| entry.id == source_game_id)
-            .and_then(|entry| entry.description)
-            .map(|description| GameMetadata {
-                description: Some(description),
-                ..GameMetadata::default()
-            }))
+            .map(ImageCandidate::File)
+            .collect()
     }
 }
 
-export_provider!(MyStore);
+export_provider!(PrismStore);
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn entry() -> CatalogEntry {
-        CatalogEntry {
-            id: "a".into(),
-            name: "Game A".into(),
-            exe: "Game A/a.exe".into(),
-            description: Some("About A".into()),
-        }
-    }
-
     #[test]
-    fn an_installed_game_launches_through_its_mount_path() {
-        let game = to_game(&entry(), Some("/games/Game A/a.exe".into()));
-        assert!(game.installed);
-        assert_eq!(game.source_game_id, "a");
-        assert_eq!(game.install_dir.as_deref(), Some("/games/Game A"));
-        let action = game.play_action.unwrap();
-        assert_eq!(action.target, "/games/Game A/a.exe");
-        assert_eq!(action.working_dir.as_deref(), Some("/games/Game A"));
-    }
-
-    #[test]
-    fn a_game_without_files_is_owned_but_not_installed() {
-        let game = to_game(&entry(), None);
-        assert!(!game.installed);
-        assert!(game.play_action.is_none() && game.install_dir.is_none());
-    }
-
-    #[test]
-    fn the_provider_describes_itself() {
-        let store = MyStore;
-        assert_eq!(store.id(), ID);
-        assert_eq!(store.name(), NAME);
+    fn describes_itself_with_the_built_in_store_id() {
+        let store = PrismStore::default();
+        assert_eq!(store.id(), "prism");
+        assert_eq!(store.name(), "Prism Launcher");
+        assert!(store.icon_svg().starts_with("<svg"));
         assert!(store.icon_svg().contains("currentColor"));
-        assert!(store.launcher().is_none());
-        assert!(catalog().is_ok());
-        // Natively there is no /games mount, so nothing is installed but everything is owned.
-        assert!(store.scan_installed().unwrap().is_empty());
-        let owned = store.scan_owned(&serde_json::Value::Null).unwrap();
-        assert_eq!(owned.len(), catalog().unwrap().len());
-        assert!(owned.iter().all(|g| !g.installed));
-        let metadata = store.metadata("sample-adventure").unwrap().unwrap();
-        assert!(metadata.description.is_some());
-        assert!(store.metadata("nope").unwrap().is_none());
+        assert!(!store.has_account());
+        assert!(store.add_game_options().is_empty());
+        assert!(store.launcher_process().is_none());
+    }
+
+    #[test]
+    fn natively_prism_is_not_found() {
+        // Native tests see no known folders.
+        let store = PrismStore::default();
+        assert!(!store.can_scan());
+        assert!(!store.is_installed());
+        assert!(matches!(
+            store.scan_installed(),
+            Err(ProviderError::NotFound(_))
+        ));
+        assert!(store.icon_candidates("x").is_empty());
+        assert!(store.found.borrow().is_some());
+        store.configure(&serde_json::Value::Null);
+        assert!(store.found.borrow().is_none());
     }
 }
