@@ -2,21 +2,20 @@
 
 A [Questkeep](https://github.com/questkeep/questkeep) store plugin that lists your
 [Prism Launcher](https://prismlauncher.org) (Minecraft) instances as games, one game per instance,
-with their icons, playtime and last-played date, and starts Prism Launcher from the **Open
+with their icons, running time and last-started date, and starts Prism Launcher from the **Open
 launcher** menu. It is written in Rust, compiled to WebAssembly (`wasm32-wasip2`) and runs in
 Questkeep's plugin sandbox.
 
 Prism Launcher used to be built into Questkeep. This plugin is that store, moved out: it uses the
 same store id (`prism`) and reports the same games, so instances you already imported stay the
-same games, with their playtime, combined entries and launch profiles.
+same games, with their running time, combined entries and launch profiles.
 
 ## Requirements
 
 - Prism Launcher on Windows, Linux (native or Flatpak) or macOS.
-- Questkeep 0.7.0 or newer (plugin API version 1, and the read access to files and the registry this
-  plugin declares; an older Questkeep would ignore it and find nothing). A Questkeep that still has
-  Prism Launcher built in refuses to load the plugin ("The store id "prism" is already used by
-  another store"); it does not need it.
+- Questkeep 0.8.0 or newer. Up to 0.7.0 Prism Launcher is built into Questkeep, which then refuses
+  to load the plugin ("The store id "prism" is already used by another store"), so the registry
+  only offers it from 0.8.0 on (`registry/min-app`).
 
 The plugin asks for read-only access to your files and the Windows registry
 (`permissions.filesystem` and `permissions.registry`), which Questkeep shows when you install it.

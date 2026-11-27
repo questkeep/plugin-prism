@@ -54,8 +54,8 @@ Never invoke `python` in scripts: on stock Windows it is a Microsoft Store stub 
   add or remove a tool in `mise.toml`, update that list in the same change.**
 - No `unwrap()`/`expect()` outside tests.
 - Conventional Commits. Every user-visible change adds a changeset; docs/CI-only changes do not.
-- The plugin `id` never changes. The plugin needs Questkeep 0.7.0 (`registry/min-app`) for
-  `filesystem` and `registry`.
+- The plugin `id` never changes. The plugin needs Questkeep 0.8.0 (`registry/min-app`): up to
+  0.7.0 Prism is built in and the plugin would not load.
 - Declare the minimum permissions: no web hosts. See
   [PLUGINS.md](https://github.com/questkeep/questkeep/blob/main/docs/PLUGINS.md) and the wiki's
   [Plugin Manifest Reference](https://github.com/questkeep/questkeep/wiki/Plugin-Manifest-Reference).
