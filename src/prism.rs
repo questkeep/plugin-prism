@@ -257,7 +257,8 @@ impl Prism {
         Ok(instances)
     }
 
-    /// `prismlauncher --launch <id>` (with the Flatpak prefix), tracked by the Java process.
+    /// `prismlauncher --launch <id>` (with the Flatpak prefix), tracked by the Java process that
+    /// runs in the instance folder.
     pub fn play_action(&self, instance: &Instance) -> Option<PlayAction> {
         let command = self.paths.command.as_ref()?;
         let mut args: Vec<String> = command.prefix.clone();
@@ -266,9 +267,12 @@ impl Prism {
         let mut action = PlayAction::file(command.program.clone());
         action.args = Some(join_args(&args));
         // Prism hands the launch to its running window and exits, and Minecraft runs in Java,
-        // so the session is the Java process (Prism also records the playtime itself).
-        action.tracking = TrackingMode::Name;
-        action.tracking_path = Some(if self.windows { "javaw.exe" } else { "java" }.into());
+        // so the session is the Java process (Prism also records the playtime itself). Prism
+        // starts it in `<instance>/minecraft` (or `.minecraft`) and passes that folder; Sodium
+        // rewrites the arguments on Windows, so the working directory is what stays. Matching
+        // `javaw.exe` by name would count any Java program, Prism's own helpers included.
+        action.tracking = TrackingMode::CommandLine;
+        action.tracking_path = Some(instance.dir.clone());
         Some(action)
     }
 
@@ -524,6 +528,7 @@ mod tests {
             action.args.as_deref(),
             Some(r#"run org.prismlauncher.PrismLauncher --launch "My \"Pack\"""#)
         );
-        assert_eq!(action.tracking_path.as_deref(), Some("java"));
+        assert_eq!(action.tracking, TrackingMode::CommandLine);
+        assert_eq!(action.tracking_path.as_deref(), Some("/host/x"));
     }
 }

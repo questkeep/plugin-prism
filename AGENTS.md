@@ -45,8 +45,10 @@ Never invoke `python` in scripts: on stock Windows it is a Microsoft Store stub 
   id `prism`; this plugin replaces it. Users' games are stored under that id and the instance
   folder name (`source_game_id`). Never change the store id, the game ids, the names, how playtime
   and last-played are read, or the play action (`--launch <folder name>`, quoted like the built-in
-  store, tracked by the Java process): a change turns existing games into new ones and loses their
-  playtime, combines and launch profiles. `tests/compat.rs` guards this.
+  store): a change turns existing games into new ones and loses their playtime, combines and
+  launch profiles. `tests/compat.rs` guards this. How a session is tracked is not part of that and
+  may change: it is `TrackingMode::CommandLine` on the instance folder, where Prism starts Java
+  (by name, `javaw.exe` counted any Java program).
 - Paths reported to Questkeep are paths below `/host` (`/host/c/Users/...`), never with a `..` part
   (it is not translated). Paths read from Prism's settings go through `host_path`.
 - **Toolchain pins:** `mise.toml` pins exact versions; `.github/workflows/update-toolchain.yml` (calls

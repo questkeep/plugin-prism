@@ -62,7 +62,8 @@ not synced; once the program is found, everything works.
   later date of its own tracking and Prism's.
 - **Play:** `prismlauncher --launch <instance folder>` (through `flatpak run ...` for the Flatpak).
   Prism hands the launch to its running window and exits, and Minecraft runs in Java, so Questkeep
-  tracks the session by the Java process (`javaw.exe` on Windows, `java` elsewhere).
+  tracks the session by the Java process that runs in the instance's folder (other Java programs
+  and other instances don't count). Needs Questkeep 0.8.0 or newer.
 - **Icons:** the instance's own icon: the file its icon key names in Prism's icons folder (`.png`,
   `.jpg`, `.jpeg` or `.ico`), else an `icon.*` file in the instance folder. Prism's built-in icons
   live inside the program and are not available.

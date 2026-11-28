@@ -99,17 +99,9 @@ fn play_actions_match_the_built_in_store() {
     let action = prism.play_action(&instances[0]).unwrap();
     assert_eq!(action.target, "/host/c/Prism/prismlauncher.exe");
     assert_eq!(action.working_dir, None);
-    assert_eq!(action.tracking, TrackingMode::Name);
-    assert_eq!(action.tracking_path.as_deref(), Some("javaw.exe"));
-    let linux = self::prism(false);
-    assert_eq!(
-        linux
-            .play_action(&instances[0])
-            .unwrap()
-            .tracking_path
-            .as_deref(),
-        Some("java")
-    );
+    // Tracking may change without breaking games: it is not part of a game's identity.
+    assert_eq!(action.tracking, TrackingMode::CommandLine);
+    assert_eq!(action.tracking_path, Some(instances[0].dir.clone()));
     let launcher = prism.launcher().unwrap();
     assert_eq!(launcher.target, "/host/c/Prism/prismlauncher.exe");
     assert_eq!(launcher.args, None);
