@@ -115,7 +115,7 @@ building). Press Reload after every rebuild.
 
 ### Developing against a local Questkeep checkout
 
-`Cargo.toml` depends on the SDK at a pinned commit (the v0.8.0 tag once Questkeep 0.8.0 is out):
+`Cargo.toml` depends on the SDK at the release tag `v0.8.0`:
 
 ```toml
 questkeep-plugin-sdk = { git = "https://github.com/questkeep/questkeep", rev = "85a3e44201ed61a2339d2448f5fd47e3a13bc537" }
