@@ -1,7 +1,7 @@
 {
   "id": "prism",
   "name": "Prism Launcher",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Lists your Prism Launcher (Minecraft) instances, one game per instance, with their icons and running time, and opens Prism Launcher from the Open launcher menu.",
   "author": "Questkeep",
   "icon": "icon.svg",
